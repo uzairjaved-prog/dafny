@@ -84,7 +84,6 @@ public class JavaScriptBackend : ExecutableBackend {
       var stdoutTask = PassthroughBuffer(nodeProcess.StandardOutput, tempOutputWriter);
       await Task.WhenAll(stderrTask, stdoutTask);
       await nodeProcess.WaitForExitAsync();
-#pragma warning disable VSTHRD00
       return nodeProcess.ExitCode == 0;
     } catch (System.ComponentModel.Win32Exception e) {
       await outputWriter.Status($"Error: Unable to start node.js ({psi.FileName}): {e.Message}");
