@@ -1,3 +1,4 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
@@ -151,7 +152,7 @@ namespace Microsoft.Dafny.Compilers {
       var translatedRecord = program.Compilation.AlreadyTranslatedRecord;
       translatedRecord.OptionsByModule.TryGetValue(module.FullDafnyName, out var moduleOptions);
       object dependencyModuleName = null;
-      moduleOptions?.TryGetValue(PythonBackend.PythonModuleNameCliOption.Name, out dependencyModuleName);
+      moduleOptions?.TryGetValue(PythonBackend.PythonModuleNameCliOption.NameWithoutDashes(), out dependencyModuleName);
       if (dependencyModuleName is string && !string.IsNullOrEmpty((string)dependencyModuleName)) {
         dependencyPythonModuleName = dependencyModuleName is string name ? (string)dependencyModuleName + "." : "";
         if (String.IsNullOrEmpty(dependencyPythonModuleName)) {
@@ -887,15 +888,14 @@ namespace Microsoft.Dafny.Compilers {
                     var arguments = udt.TypeArgs.SkipLast(1).Comma((_, i) => idGenerator.FreshId("x"));
                     return $"(lambda {arguments}: {rangeDefaultValue})";
                   default:
-                    return TypeInitializationValue(td.RhsWithArgument(udt.TypeArgs), wr, tok, usePlaceboValue,
-                      constructTypeParameterDefaultsFromTypeDescriptors);
+                    return WitnessLessInitializationValue(udt, wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
                 }
 
               case NewtypeDecl td:
-                if (td.Witness != null) {
+                if (td.WitnessKind == SubsetTypeDecl.WKind.Compiled) {
                   return TypeName_UDT(FullName(cl), udt, wr, udt.Origin) + ".default()";
                 } else {
-                  return TypeInitializationValue(td.ConcreteBaseType(udt.TypeArgs), wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
+                  return WitnessLessInitializationValue(udt, wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
                 }
 
               case DatatypeDecl dt:

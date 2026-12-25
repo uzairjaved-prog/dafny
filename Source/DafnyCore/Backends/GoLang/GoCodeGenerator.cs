@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 //
 //-----------------------------------------------------------------------------
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,12 +70,12 @@ namespace Microsoft.Dafny.Compilers {
     private ConcreteSyntaxTree ModuleInitWriter;
 
     private string MainModuleName;
-    private static List<Import> StandardImports = [
+    private static readonly List<Import> StandardImports = [
       new Import { Name = "os", Path = "os" }
     ];
-    private static string DummyTypeName = "Dummy__";
+    private static readonly string DummyTypeName = "Dummy__";
 
-    private static string ImportPrefix = "m_";
+    private static readonly string ImportPrefix = "m_";
     private struct Import {
       public string Name, Path;
       public ModuleDefinition ExternModule;
@@ -259,7 +260,7 @@ namespace Microsoft.Dafny.Compilers {
           var translatedRecord = program.Compilation.AlreadyTranslatedRecord;
           translatedRecord.OptionsByModule.TryGetValue(module.FullDafnyName, out var moduleOptions);
           object moduleName = null;
-          moduleOptions?.TryGetValue(GoBackend.GoModuleNameCliOption.Name, out moduleName);
+          moduleOptions?.TryGetValue(GoBackend.GoModuleNameCliOption.NameWithoutDashes(), out moduleName);
 
           goModuleName = moduleName is string name ? moduleName + "/" : "";
           if (String.IsNullOrEmpty(goModuleName)) {
@@ -1705,6 +1706,11 @@ namespace Microsoft.Dafny.Compilers {
       }
     }
 
+    protected override string NativeZero(NativeType nativeType) {
+      // A bare zero becomes an int when boxed into interface{} for arrays or tuples.
+      return GetNativeTypeName(nativeType) + "(0)";
+    }
+
     protected override string TypeInitializationValue(Type type, ConcreteSyntaxTree wr, IOrigin tok, bool usePlaceboValue, bool constructTypeParameterDefaultsFromTypeDescriptors) {
       // When returning nil, explicitly cast the nil so that type assertions work
       string nil() {
@@ -1722,8 +1728,7 @@ namespace Microsoft.Dafny.Compilers {
         return "_dafny.ZeroReal";
       } else if (xType is BitvectorType) {
         var t = (BitvectorType)xType;
-        // A bare zero becomes an int when boxed into interface{} for arrays or tuples.
-        return t.NativeType != null ? GetNativeTypeName(t.NativeType) + "(0)" : "_dafny.Zero";
+        return t.NativeType != null ? NativeZero(t.NativeType) : "_dafny.Zero";
       } else if (xType is SetType) {
         return "_dafny.EmptySet";
       } else if (xType is MultiSetType) {
@@ -1756,12 +1761,10 @@ namespace Microsoft.Dafny.Compilers {
         return FormatDefaultTypeParameterValue(opaque);
       } else if (cl is NewtypeDecl) {
         var td = (NewtypeDecl)cl;
-        if (td.Witness != null) {
+        if (td.WitnessKind == SubsetTypeDecl.WKind.Compiled) {
           return TypeName_Companion(cl, wr, tok) + ".Witness()";
-        } else if (td.NativeType != null) {
-          return GetNativeTypeName(td.NativeType) + "(0)";
         } else {
-          return TypeInitializationValue(td.ConcreteBaseType(udt.TypeArgs), wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
+          return WitnessLessInitializationValue(udt, wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
         }
       } else if (cl is SubsetTypeDecl) {
         var td = (SubsetTypeDecl)cl;
@@ -1783,7 +1786,7 @@ namespace Microsoft.Dafny.Compilers {
             return nil();
           }
         } else {
-          return TypeInitializationValue(td.RhsWithArgument(udt.TypeArgs), wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
+          return WitnessLessInitializationValue(udt, wr, tok, usePlaceboValue, constructTypeParameterDefaultsFromTypeDescriptors);
         }
       } else if (cl is ClassLikeDecl or ArrowTypeDecl) {
         return nil();

@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 //
 //-----------------------------------------------------------------------------
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -4167,7 +4168,18 @@ namespace Microsoft.Dafny {
 
     // Boxes, if necessary
     Bpl.Expr MkIs(Bpl.Expr x, Type t, Bpl.IToken tok = null) {
-      return MkIs(x, TypeToTy(t), ModeledAsBoxType(t), tok);
+      return HasBoxedAxioms(t)
+        ? MkIs(BoxIfNecessary(tok ?? x.tok, x, t), TypeToTy(t), true, tok)
+        : MkIs(x, TypeToTy(t), ModeledAsBoxType(t), tok);
+    }
+
+    /// <summary>
+    /// The $Is and $IsAlloc axioms of a subset type or newtype whose base type is modeled as a box, like a type
+    /// parameter, are stated on boxes, even for an instantiation that is not modeled as a box, like Wrap<int>.
+    /// </summary>
+    static bool HasBoxedAxioms(Type t) {
+      return t.NormalizeExpandKeepConstraints() is UserDefinedType { ResolvedClass: RedirectingTypeDecl decl } &&
+             ((decl as NewtypeDecl)?.BaseType ?? decl.Var?.Type) is { } baseType && ModeledAsBoxType(baseType);
     }
 
     Bpl.Expr MkIs(Bpl.Expr x, Bpl.Expr t, bool box = false, Bpl.IToken tok = null) {
@@ -4180,7 +4192,9 @@ namespace Microsoft.Dafny {
 
     // Boxes, if necessary
     Bpl.Expr MkIsAlloc(Bpl.Expr x, Type t, Bpl.Expr h) {
-      return MkIsAlloc(x, TypeToTy(t), h, ModeledAsBoxType(t));
+      return HasBoxedAxioms(t)
+        ? MkIsAllocBox(BoxIfNecessary(x.tok, x, t), t, h)
+        : MkIsAlloc(x, TypeToTy(t), h, ModeledAsBoxType(t));
     }
 
     Bpl.Expr MkIsAllocBox(Bpl.Expr x, Type t, Bpl.Expr h) {
@@ -4364,8 +4378,7 @@ namespace Microsoft.Dafny {
       targetType = targetType.NormalizeExpandKeepConstraints();
       var udt = targetType as UserDefinedType;
       Bpl.Expr cre;
-      if (udt?.ResolvedClass is RedirectingTypeDecl redirectingTypeDecl &&
-          ModeledAsBoxType((redirectingTypeDecl as NewtypeDecl)?.BaseType ?? redirectingTypeDecl.Var.Type)) {
+      if (HasBoxedAxioms(targetType)) {
         cre = MkIs(BoxIfNecessary(bSource.tok, bSource, sourceType), TypeToTy(targetType), true, tok);
       } else if (ModeledAsBoxType(sourceType)) {
         cre = MkIs(bSource, TypeToTy(targetType), true, tok);
@@ -4574,7 +4587,7 @@ namespace Microsoft.Dafny {
     internal class FuelSetting {
 
       public enum FuelAmount { NONE, LOW, HIGH };
-      public static AsyncLocal<Stack<FuelContext>> SavedContexts = new();
+      public static readonly AsyncLocal<Stack<FuelContext>> SavedContexts = new();
 
       public static FuelSettingPair FuelAttrib(Function f, out bool found) {
         Contract.Requires(f != null);

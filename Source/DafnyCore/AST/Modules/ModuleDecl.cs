@@ -1,3 +1,4 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
@@ -47,9 +48,8 @@ public abstract class ModuleDecl : TopLevelDecl, IHasDocstring, ISymbol {
 
   [SyntaxConstructor]
   protected ModuleDecl(DafnyOptions options, IOrigin origin, Name nameNode, Attributes attributes,
-    [BackEdge] ModuleDefinition enclosingModuleDefinition,
-    string cloneId)
-    : this(options, origin, nameNode, attributes, enclosingModuleDefinition, Guid.Parse(cloneId)) {
+    [BackEdge] ModuleDefinition enclosingModuleDefinition)
+    : this(options, origin, nameNode, attributes, enclosingModuleDefinition, Guid.NewGuid()) {
   }
 
   protected ModuleDecl(DafnyOptions options, IOrigin origin, Name nameNode, Attributes attributes, ModuleDefinition enclosingModule,

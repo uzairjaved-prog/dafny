@@ -1,3 +1,4 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,6 +9,7 @@ public class DefaultModuleDefinition : ModuleDefinition, ICloneable<DefaultModul
   public List<Include> Includes { get; } = [];
 
   public DefaultModuleDefinition(Cloner cloner, DefaultModuleDefinition original) : base(cloner, original, original.NameNode) {
+    Includes.AddRange(original.Includes);
   }
 
   public DefaultModuleDefinition()
